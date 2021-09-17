@@ -1,8 +1,8 @@
-
-#pragma once
-#include <iostream>
 #include "Viewer.h"
+
+#include <iostream>
 #include "Windows.h"
+
 using namespace std;
 
 Viewer::Viewer(void)
@@ -24,8 +24,8 @@ Viewer::~Viewer(void)
 
 void Viewer::Initialize(void)
 {
-	S_Simulator.Initialize(); 
-	//Additional Implements 4-1. OpenGL Initialization for Texture Mapping
+	S_Simulator.Initialize();
+	S_Simulator.Lighting();
 }
 
 void Viewer::Render(void)
@@ -34,7 +34,7 @@ void Viewer::Render(void)
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
 	glTranslatef(0.0, 0.0, -m_Zoom);
-	
+
 	glTranslatef(m_Translate[0], m_Translate[1], 0.0);
 	glPushMatrix();
 	glRotatef(m_Rotate[0], 1.0, 0.0, 0.0);
@@ -82,7 +82,7 @@ void Viewer::Motion(int x, int y)
 {
 	int diffx = x - m_Mouse_Coord[0];
 	int diffy = y - m_Mouse_Coord[1];
-	
+
 	m_Mouse_Coord[0] = x;
 	m_Mouse_Coord[1] = y;
 
@@ -90,28 +90,22 @@ void Viewer::Motion(int x, int y)
 	{
 		if (!interationMode)
 		{
-			m_Rotate[0] += (float) 0.1 * diffy;
-			m_Rotate[1] += (float) 0.1 * diffx;
+			m_Rotate[0] += (float)0.1 * diffy;
+			m_Rotate[1] += (float)0.1 * diffx;
 		}
 		else if (interationMode)
 		{
 			//Basic Implements 5. User Interaction
-			vec3 userForce = vec3(diffx, diffy, 0.0);			
-			for (int i = 0; i < S_Simulator.cloth->nodes.size(); i++)
-			{
-				S_Simulator.cloth->nodes[i]->add_force(userForce);
-			}
-			
 		}
- 	}
+	}
 	else if (m_Mouse_Event[1])
 	{
-		m_Translate[0] += (float) 0.1 * diffx;
-		m_Translate[1] -= (float) 0.1 * diffy;
+		m_Translate[0] += (float)0.1 * diffx;
+		m_Translate[1] -= (float)0.1 * diffy;
 	}
 	else if (m_Mouse_Event[2])
 	{
-		m_Zoom += (float) 0.1 * diffy;
+		m_Zoom += (float)0.1 * diffy;
 	}
 	glutPostRedisplay();
 }
@@ -121,13 +115,13 @@ void Viewer::Keyboard(unsigned char key, int x, int y)
 	switch (key)
 	{
 	case '1':
-		S_Simulator.cloth->drawMode = mass_cloth::DRAW_MASS_NODES; 
+		S_Simulator.cloth->draw_mode = Cloth::DRAW_NODES;
 		break;
 	case '2':
-		S_Simulator.cloth->drawMode = mass_cloth::DRAW_SPRINGS;
+		S_Simulator.cloth->draw_mode = Cloth::DRAW_SPRINGS;
 		break;
 	case '3':
-		S_Simulator.cloth->drawMode = mass_cloth::DRAW_FACES;
+		S_Simulator.cloth->draw_mode = Cloth::DRAW_FACES;
 		break;
 	case 27:
 	case 'q':

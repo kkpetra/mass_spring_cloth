@@ -1,9 +1,8 @@
-
 #pragma once
 
 #include <iostream>
 #include "Viewer.h"
-#include "Mesh.h"
+#include <GL/glut.h>
 
 using namespace std;
 
@@ -56,7 +55,7 @@ int main(int argc, char ** argv)
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	glutInitWindowPosition(400, 100);
 	glutInitWindowSize(1024, 800);
-	glutCreateWindow("Cloth Spring Simulation ");
+	glutCreateWindow("Cloth pbd Simulation ");
 
 	Initialize();
 	glutTimerFunc(10, Update, 0);

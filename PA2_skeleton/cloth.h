@@ -1,222 +1,269 @@
 #pragma once
-#include "spring.h"
-#include "Node.h"
+#ifndef PBD_CLOTH_H_
+#define PBD_CLOTH_H_
+
 #include <stdio.h>
 #include <math.h>
+
 #include <vector>
 #include <algorithm>
 
+#include "Node.h"
+#include "Constraint.h"
+
+#define CONSTRAINT_ITERATIONS 2
+
 using namespace std;
 
-class mass_cloth
+class Cloth
 {
 public:
+	int size_x, size_y; // num of nodes on width and height
+	float node_x, node_y; // distance between each two nodes
+	float k_stiff;
+	int draw_mode;
 
-	vector<Node *> nodes;
-	vector<mass_spring *> spring;
-	vector<Node*> faces;
+	vector<Node> nodes;
+	vector<DistanceConstraint> dist_constraints;
 
-	int			size_x, size_y, size_z; 
-	double		dx, dy, dz; 
-	double		structural_coef;
-	double		shear_coef;
-	double		bending_coef;
-	int			iteration_n;
-	int			drawMode;
-	
+	Cloth() {}
+	~Cloth() {}
 
-	mass_cloth()
-	{ 	 
-	}
-	~mass_cloth()
-	{ 
-		for (int i = 0; i < nodes.size(); i++){ delete nodes[i]; }
-		for (int i = 0; i < spring.size(); i++){ delete spring[i]; }
-		nodes.clear();
-		spring.clear();
-		faces.clear();
-	}
-	enum DrawModeEnum{
-		DRAW_MASS_NODES,
+	enum DrawModeEnum {
+		DRAW_NODES,
 		DRAW_SPRINGS,
 		DRAW_FACES
 	};
- 
-public:
-	void init()
+
+	Node* GetNode(int i, int j)
 	{
-		//Basic Implements 1. Init Nodes and Shear and Structural Springs
-		//Init nodes
-		for (int i = 0; i < size_y; i++) 
-		{
-			for (int j = 0; j < size_x; j++) 
-			{
-				Node *xp = new Node(vec3(j * dx - 25.0, i * dy + 10.0, i * dz+ 10.0));
-				if(i == 0) xp->isFixed = true;
-				nodes.push_back(xp);
-			}
-		}
-		//Init structual springs 
-		for (int i = 0; i < size_y; i++) 
-		{//horizontal
-			for (int j = 0; j < size_x - 1; j++) 
-			{
-				mass_spring* sp = new mass_spring(nodes[i * size_x + j], nodes[i * size_x + j + 1]);
-				sp->spring_coef = structural_coef;
-				spring.push_back(sp);
-			}
-		}
-		for (int i = 0; i < size_y - 1; i++) 
-		{//vertical
-			for (int j = 0; j < size_x; j++) 
-			{
-				mass_spring* sp = new mass_spring(nodes[i * size_x + j], nodes[(i + 1) * size_x + j]);
-				sp->spring_coef = structural_coef;
-				spring.push_back(sp);
-			}
-		}
-		//Init shear springs
-		for (int i = 0; i < size_y - 1; i++) 
-		{
-			for (int j = 0; j < size_x - 1; j++) 
-			{
-				mass_spring* sp = new mass_spring(nodes[i * size_x + j], nodes[(i + 1) * size_x + j + 1]);
-				sp->spring_coef = shear_coef;
-				spring.push_back(sp);
-			}
-		}
-		for (int i = 1; i < size_y; i++) 
-		{
-			for (int j = 0; j < size_x - 1; j++) 
-			{
-				mass_spring* sp = new mass_spring(nodes[i * size_x + j], nodes[(i - 1) * size_x + j + 1]);
-				sp->spring_coef = shear_coef;
-				spring.push_back(sp);
-			}
-		}
-
-		//Additional Implements 1. Init Bending Spring
-		for (int i = 0; i < size_y - 2; i++) 
-		{
-			for (int j = 0; j < size_x; j++) 
-			{
-				mass_spring* sp = new mass_spring(nodes[i * size_x + j], nodes[(i + 2) * size_x + j]);
-				sp->spring_coef = bending_coef;
-				spring.push_back(sp);
-			}
-		}
-		for (int i = 0; i < size_y - 2; i++) 
-		{
-			for (int j = 0; j < size_x - 2; j++) 
-			{
-				mass_spring* sp = new mass_spring(nodes[i * size_x + j], nodes[i * size_x + j + 2]);
-				sp->spring_coef = bending_coef;
-				spring.push_back(sp);
-			}
-		}
-
-		//Basic Implements 3-1. Generate Faces
-		for (int i = 0; i < size_y - 1; i++) 
-		{
-			for (int j = 0; j < size_x - 1; j++) 
-			{
-				//face1
-				faces.push_back(nodes[i * size_x + j]);
-				faces.push_back(nodes[(i + 1) * size_x + j + 1]);
-				faces.push_back(nodes[i * size_x + j + 1]);
-				//face2
-				faces.push_back(nodes[i * size_x + j]);
-				faces.push_back(nodes[(i + 1) * size_x + j]);
-				faces.push_back(nodes[(i + 1) * size_x + j + 1]);
-			}
-		}
-		//Additional Implements 4-2. Initialize Texture Coordinates	
-
+		return &nodes[i + size_x * j];
 	}
-	
-	void computeNormal()
+
+	Cloth(int size_x, int size_y, float node_x, float node_y)
 	{
-		for (int i = 0; i < nodes.size(); i++) {
-			nodes[i]->normal = vec3(0, 0, 0);
-		}
-		//Basic Implements 3-2. Compute Vertex Normal
-		for(int i = 0; i < faces.size(); i += 3)
+		k_stiff = 0.4;
+
+		this->size_x = size_x;
+		this->size_y = size_y;
+		nodes.resize(size_x * size_y);
+
+		for (int i = 0; i < size_x; i++)
 		{
-			vec3 n1 = faces[i + 1]->position - faces[i]->position;
-			vec3 n2 = faces[i + 2]->position - faces[i]->position;
-			vec3 face_norm = n1.Cross(n2);
-			face_norm.Normalize();
-			faces[i]->normal += face_norm;
-			faces[i + 1]->normal += face_norm;
-			faces[i + 2]->normal += face_norm;
+			for (int j = 0; j < size_y; j++)
+			{
+				vec3 init_position = vec3(i * node_x - 25.0, 30, j * node_y - 25.0);
+				nodes[i + size_x * j] = Node(init_position); 
+			}
 		}
-		for (int i = 0; i < nodes.size(); i++) 
+
+		for (int i = 0; i < 2; i++)
 		{
-			nodes[i]->normal.Normalize();
+		 	GetNode(i, 0)->fixed = true;
+		 	GetNode(size_x - 1 - i, 0)->fixed = true;
 		}
-	}
+
 	
-	void add_force(vec3 additional_force)
-	{		 
-		for (int i = 0; i < nodes.size(); i++)
+		for (int i = 0; i < size_x; i++)
 		{
-			nodes[i]->add_force(additional_force);
+			for (int j = 0; j < size_y; j++)
+			{
+				if (i < size_x - 1)
+					dist_constraints.push_back(DistanceConstraint(GetNode(i, j), GetNode(i + 1, j), k_stiff));
+				if (j < size_y - 1)
+					dist_constraints.push_back(DistanceConstraint(GetNode(i, j), GetNode(i, j + 1), k_stiff));
+				if (i < size_x - 1 && j < size_y - 1)
+					dist_constraints.push_back(DistanceConstraint(GetNode(i, j), GetNode(i + 1, j + 1), k_stiff));
+			}
 		}
+
+		//
+		//for (int i = 0; i < size_x-1; i++)
+		//{
+		//	for (int j = 0; j < size_y-1; j++)
+		//	{
+
+		//		////  \           			 
+		//		 dist_constraints.push_back(DistanceConstraint(GetNode(i + 1, j + 1), GetNode(i, j), k_stiff)); 
+		//		 dist_constraints.push_back(DistanceConstraint(GetNode(i, j + 1), GetNode(i + 1, j), k_stiff));
+
+		//		//if (i < size_x - 2)
+		//		//	dist_constraints.push_back(DistanceConstraint(GetNode(i, j), GetNode(i + 2, j), k_stiff));
+		//		//if (j < size_y - 2)
+		//		//	dist_constraints.push_back(DistanceConstraint(GetNode(i, j), GetNode(i, j + 2), k_stiff));
+		//	}
+		//}
+
+
 	}
 
-	void compute_force(double dt, vec3 gravity)
+
+	void AddForce(vec3 additional_force)
 	{
 		for (int i = 0; i < nodes.size(); i++)
 		{
-			nodes[i]->add_force(gravity * nodes[i]->mass);
+			nodes[i].AddForce(additional_force);
 		}
-		/* Compute Force for all springs */
-		for (int i = 0; i < spring.size(); i++)
-		{
-			spring[i]->internal_force(dt); 
-		}
+
 	}
 
-	void integrate(double dt)
+	void Collision(vec3 ground, vec3 sphere, float radius)
 	{
-		/* integrate Nodes*/
+		float ground_height = ground.y;
+
 		for (int i = 0; i < nodes.size(); i++)
 		{
-			nodes[i]->integrate(dt);
-		}
+			if (nodes[i].position.y < ground_height + 0.1)
+			{
+				nodes[i].pred_position = vec3(nodes[i].pred_position.x, ground_height + 0.1, nodes[i].pred_position.z);
+				nodes[i].velocity.y = 0.0;
+			}
+
+			vec3 diffVec = nodes[i].pred_position - sphere;
+			float diffLen = diffVec.length();
+			if (diffVec.length() <= radius) // if the Node is inside the ball
+			{
+			    diffVec.Normalize();
+				nodes[i].pred_position += diffVec * (radius - diffLen); // project the Node to the surface of the ball
+
+			    //(*Node).velocity = (*Node).velocity - diffVec * 2 * (*Node).velocity.dot(diffVec) ;
+			}
+			 
+		} 
 	}
-	
-	void collision_response(vec3 ground, vec3 sphere, float radius)
+
+
+	void ProjectDistCons2(Node& node1, Node& node2,  float rest_length)
 	{
-		//Basic Implements 4. Collision Check with ground
-		//Additional Implements 3. Collision Check with Mesh Object
-		vec3 groundNormal = vec3(0.0, 1.0, 0.0);
+		  
+		vec3 diff_position = node1.pred_position - node2.pred_position;
+		float diff_length = diff_position.length() - rest_length;
+
+		float w_sum = node1.inverse_mass + node2.inverse_mass;
+		diff_position.Normalize();
+		vec3 correction = diff_length * diff_position ;
+   
+		node1.pred_position -= (node1.inverse_mass) / w_sum * correction;
+		node2.pred_position += node2.inverse_mass / w_sum * correction; 
+	}
+
+	void UpdateCloth(float damping, float time_step, vec3 ground, vec3 sphere, float radius)
+	{
+
+		for (int i = 0; i < nodes.size(); i++)
+		{
+			nodes[i].Integrate(damping, time_step);
+		}
 		
-		for(int i = 0; i < nodes.size(); i++)
-		{	
-			vec3 nodePosition = nodes[i]->position;
-			vec3 nodeVelocity = nodes[i]->velocity;
-			vec3 sphereNormal = nodes[i]->position - sphere;
-
-			if ((nodePosition - ground).dot(groundNormal) < 0 && groundNormal.dot(nodeVelocity) < 0)
+		//update stuctural spring
+		for (int i = 0; i < CONSTRAINT_ITERATIONS; i++)
+		{
+			for (int j = 0; j < dist_constraints.size(); j++)
 			{
-				nodes[i]->velocity = nodeVelocity - 2 * ((groundNormal.dot(nodeVelocity)) * groundNormal);
+				dist_constraints[j].ProjectDistConstraint(CONSTRAINT_ITERATIONS);
 
 			}
-			//Additional Implements 2. Collision Check with Sphere
-			 if (sphereNormal.length() <= radius && sphereNormal.dot(nodeVelocity) < 0)
-			 {
-			 	nodes[i]->velocity = (-1.5 * nodeVelocity);
-			 }
-
 		}
 
+		//	for (int m = 0; m < size_x-1; m++)
+		//	{
+		//		for (int n = 0; n < size_y; n++)
+		//		{
+		//			Node &node1 = nodes[m + size_x * n];
+		//			Node &node2 = nodes[m + size_x * n+1];
+		//			ProjectDistCons2(node1, node2,  1.0);
+		//		}
+		//	}
+
+		//	for (int m = 0; m < size_x; m++)
+		//	{
+		//		for (int n = 0; n < size_y-1; n++)
+		//		{
+		//			Node& node1 = nodes[m + size_x * n];
+		//			Node& node2 = nodes[m + size_x * (n + 1)];
+		//			ProjectDistCons2(node1, node2, 1.0);
+		//		}
+		//	} 
+
+
+		//	//shear
+		//	for (int m = 0; m < size_x - 1; m++)
+		//	{
+		//		for (int n = 0; n < size_y-1; n++)
+		//		{
+		//			Node& node1 = nodes[m + size_x * n];
+		//			Node& node2 = nodes[m + size_x * (n+1) + 1];
+		//			ProjectDistCons2(node1, node2, sqrt(2.0));
+
+		//			
+
+		//			Node& node4 = nodes[m + 1 + size_x * n];
+		//			Node& node3 = nodes[m + size_x * (n + 1)];
+		//			ProjectDistCons2(node3, node4, sqrt(2.0));
+		//		}
+		//	} 
+		//}
+
+		Collision(ground, sphere, radius);
+
+		for (int i = 0; i < nodes.size(); i++)
+		{
+			if (! nodes[i].fixed) 
+			{
+				
+				nodes[i].velocity = (nodes[i].pred_position - nodes[i].position) / time_step;
+				nodes[i].position = nodes[i].pred_position; 
+			}
+		} 
+
 	}
 
-	void mesh_collision()
+
+	void Draw()
 	{
-		
+		switch (draw_mode)
+		{
+		case DRAW_NODES:
+			glDisable(GL_LIGHTING);
+			glEnable(GL_DEPTH_TEST);
+			glPointSize(2.0);
+			glBegin(GL_POINTS);
+			glColor3f(0.36, 0.33, 0.29);
+			for (int i = 0; i < size_x; i++)
+			{
+				for (int j = 0; j < size_y; j++)
+				{
+					glVertex3f(GetNode(i, j)->position.x, GetNode(i, j)->position.y, GetNode(i, j)->position.z);
+				}
+			}
+			glEnd();
+			glEnable(GL_LIGHTING);
+			break;
+		case DRAW_SPRINGS:
+			glDisable(GL_LIGHTING);
+			glEnable(GL_DEPTH_TEST);
+			for (int i = 0; i < dist_constraints.size(); i++)
+				glDisable(GL_LIGHTING); 
+			glPointSize(2.0);
+			glBegin(GL_LINES);
+			glColor3f(0.2, 0.2, 0.9);
+			for (int i = 0; i < dist_constraints.size(); i++)
+			{
+				glVertex3f(dist_constraints[i].p1->position.x, dist_constraints[i].p1->position.y, dist_constraints[i].p1->position.z);
+				glVertex3f(dist_constraints[i].p2->position.x, dist_constraints[i].p2->position.y, dist_constraints[i].p2->position.z);
+			}
+			glEnd();
+			glEnable(GL_LIGHTING);
+			break;
+
+		default:
+			break;
+		}
+		glPopMatrix();
 	}
 
-	void draw();
+
+
 };
+
+#endif // PBD_CLOTH_H_

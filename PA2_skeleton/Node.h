@@ -1,4 +1,7 @@
 #pragma once
+#ifndef PBD_NODE_H_
+#define PBD_NODE_H_
+
 #include <stdio.h>
 #include <math.h>
 #include <vector>
@@ -8,52 +11,50 @@
 class Node
 {
 public:
-	double	mass;
-	vec3	force;
+	float	mass;
+	float   inverse_mass;
+	vec3	force; // external force(gravity)
 	vec3	position;
+	vec3	pred_position;
 	vec3	velocity;
-	vec3	acceleration;
 	vec3	normal;
-	bool	isFixed;
+	bool	fixed;
 
-public:
 	Node(void)
 	{
-		isFixed = false;
+		fixed = false;
 	}
-	Node(vec3 init_pos)
+	Node(vec3 init_position)
 	{
-		isFixed = false;
-		position = init_pos;
-		mass = 1.0;
+		fixed = false;
+		mass = 1;
+		inverse_mass = 1.0 / mass;
+		position = init_position;
+		pred_position = vec3(0, 0, 0);;
+		velocity = vec3(0, 0, 0);
+		normal = vec3(0, 0, 0);
 	}
- 
+
 	~Node(void)
 	{
 	}
 
-	double	getPosX(void) { return position.getX(); }
-	double	getPosY(void) { return position.getY(); }
-	double	getPosZ(void) { return position.getZ(); }
-
-	void add_force(vec3 additional_force)
+	void AddForce(vec3 additional_force)
 	{
-		force += additional_force;
+		force = additional_force;
 	}
 
-	void integrate(double dt)
+	void Integrate(float damping, float dt)
 	{
-		if (!isFixed)
+		//if (!fixed)
 		{
-			//Basic Implements 2-2. Integration
-			acceleration = force / mass;
-			velocity += acceleration * dt;
-			position += velocity * dt;
+			velocity += force * inverse_mass * dt;
+			velocity = velocity * damping;
+			pred_position = position + velocity * dt; 
 
-		}
-		/*initialize Force*/
-		force.x = force.y = force.z= 0.0;
+		}  
 	}
 
-	void draw();
 };
+
+#endif // PBD_NODE_H_

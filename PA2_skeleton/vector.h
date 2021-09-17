@@ -1,4 +1,8 @@
 #pragma once
+#ifndef PBD_VECTOR_H_
+#define PBD_VECTOR_H_
+
+
 #include <stdio.h>
 #include <math.h>
 #include <vector>
@@ -221,3 +225,5 @@ public:
 	}
 
 };
+
+#endif // PBD_VECTOR_H_

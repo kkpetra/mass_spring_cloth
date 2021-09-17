@@ -1,4 +1,8 @@
 #pragma once
+#ifndef PBD_VIEWER_H_
+#define PBD_VIEWER_H_
+
+
 #include <iostream>
 #include "Simulator.h"
 
@@ -32,3 +36,4 @@ public:
 	void					Update();
 };
 
+#endif // PBD_VIEWER_H_

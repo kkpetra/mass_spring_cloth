@@ -1,6 +1,6 @@
-
-
 #pragma once
+#ifndef PBD_SIMULATOR_H_
+#define PBD_SIMULATOR_H_
 
 #include <iostream>
 #include <vector>
@@ -8,8 +8,7 @@
 #include <GL/gl.h>
 #include <GL/glu.h>
 
-#include "cloth.h"
-#include "Mesh.h"
+#include "Cloth.h"
 
 using namespace std;
 
@@ -29,14 +28,13 @@ public:
 	void					DrawSphere(void);
 
 public:
-	mass_cloth		*cloth;
+	Cloth		*cloth;
 	vec3			ground;
 	vec3			sphere;
-	Mesh 			meshobj;
+
 
 	float radius;
-	float timsStep;
-	GLuint mTexture;
 
 };
 
+#endif // PBD_SIMULATOR_H_
